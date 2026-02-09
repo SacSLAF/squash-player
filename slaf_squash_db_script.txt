@@ -1,0 +1,125 @@
+-- 1. Setup Database
+CREATE DATABASE IF NOT EXISTS slaf_squash_test;
+USE slaf_squash_test;
+
+-- 2. Create Players Table
+CREATE TABLE IF NOT EXISTS players (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    nic VARCHAR(30) UNIQUE NULL,
+    dob DATE NOT NULL,
+    gender ENUM('Boy','Girl') NOT NULL
+) ENGINE=InnoDB;
+
+-- 3. Create Users Table
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    role ENUM('admin', 'player') NOT NULL,
+    player_id INT NULL,
+    FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 4. Create Tournaments Table
+CREATE TABLE IF NOT EXISTS tournaments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tournament_name VARCHAR(100) UNIQUE,
+    year INT
+) ENGINE=InnoDB;
+
+-- 5. Create Player-Tournament Mapping Table
+CREATE TABLE IF NOT EXISTS player_tournaments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    player_id INT,
+    tournament_id INT,
+    category ENUM(
+        'Under 9', 
+        'Under 11', 
+        'Under 13', 
+        'Under 15', 
+        'Under 17', 
+        'Under 19'
+    ) NOT NULL,
+    FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE,
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_registration (player_id, tournament_id)
+) ENGINE=InnoDB;
+
+-- 6. Create Scores Table
+CREATE TABLE IF NOT EXISTS scores (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    player_id INT,
+    tournament_id INT,
+    score INT,
+    FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE,
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_score (player_id, tournament_id)
+) ENGINE=InnoDB;
+
+-- 7. Add Indexes
+CREATE INDEX idx_pt_category ON player_tournaments(category);
+CREATE INDEX idx_tournaments_year ON tournaments(year);
+
+-- 8. Seed Admin User
+INSERT IGNORE INTO users (username, password, role, player_id) 
+VALUES ('admin', 'admin123', 'admin', NULL);
+
+
+
+
+USE slaf_squash_test;
+
+-- 1. Insert a variety of Players
+-- Mixing Boys and Girls across different age ranges (calculated by DOB)
+INSERT INTO players (full_name, nic, dob, gender) VALUES
+('Kamal Perera', '201012345678', '2010-05-15', 'Boy'),
+('Nimal Silva', '201287654321', '2012-08-20', 'Boy'),
+('Anula Ratnayake', '200844556677', '2008-02-10', 'Girl'),
+('Saman Kumara', '201411223344', '2014-11-30', 'Boy'),
+('Dilini Fernando', '200699887766', '2006-04-25', 'Girl'),
+('Ruwan Gamage', '200933221100', '2009-07-12', 'Boy'),
+('Ishara Madushani', '201155667788', '2011-01-05', 'Girl'),
+('Nuwan Thushara', '201377889900', '2013-03-18', 'Boy'),
+('Kavindi Ishara', '200722334455', '2007-09-09', 'Girl'),
+('Lahiru Udara', '201500112233', '2015-12-12', 'Boy');
+
+-- 2. Insert Users for some players (to test the "Player" role view)
+-- Password for all is 'player123'
+INSERT INTO users (username, password, role, player_id) VALUES
+('kamal_p', 'player123', 'player', 1),
+('anula_r', 'player123', 'player', 3),
+('dilini_f', 'player123', 'player', 5);
+
+-- 3. Insert Tournaments (Past and Current)
+INSERT INTO tournaments (tournament_name, year) VALUES
+('Air Force Open 2025', 2025),
+('Junior Nationals 2025', 2025),
+('SLAF Championship 2026', 2026);
+
+-- 4. Assign Players to Tournaments and Categories
+-- This shows how one player can be in multiple tournaments
+INSERT INTO player_tournaments (player_id, tournament_id, category) VALUES
+(1, 1, 'Under 15'), (1, 3, 'Under 17'), -- Kamal moving up categories
+(2, 1, 'Under 13'), (2, 3, 'Under 13'),
+(3, 1, 'Under 17'), (3, 2, 'Under 17'),
+(4, 3, 'Under 11'),
+(5, 1, 'Under 19'), (5, 2, 'Under 19'),
+(6, 3, 'Under 17'),
+(7, 3, 'Under 15'),
+(8, 3, 'Under 13'),
+(9, 3, 'Under 19'),
+(10, 3, 'Under 9');
+
+-- 5. Insert Scores
+-- This will populate the Rankings table with high and low performers
+INSERT INTO scores (player_id, tournament_id, score) VALUES
+(1, 1, 85), (1, 3, 92),
+(2, 1, 70), (2, 3, 78),
+(3, 1, 95), (3, 2, 88),
+(5, 1, 60), (5, 2, 75),
+(6, 3, 81),
+(7, 3, 89),
+(8, 3, 65),
+(9, 3, 98),
+(10, 3, 50);
